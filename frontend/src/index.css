@@ -1,0 +1,66 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Figtree:wght@400;500;600;700;800&family=Caveat:wght@600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root {
+    height: 100%;
+    background: #FDFBF7;
+}
+
+body {
+    margin: 0;
+    font-family: 'Figtree', system-ui, sans-serif;
+    color: #1A0B2E;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+button {
+    font-family: inherit;
+}
+
+textarea, input {
+    font-family: inherit;
+}
+
+::selection {
+    background: #FCE4EC;
+    color: #E91E63;
+}
+
+@layer base {
+    :root {
+        --background: 35 50% 98%;
+        --foreground: 268 60% 11%;
+        --card: 0 0% 100%;
+        --card-foreground: 268 60% 11%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 268 60% 11%;
+        --primary: 339 82% 52%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 262 80% 58%;
+        --secondary-foreground: 0 0% 100%;
+        --muted: 270 50% 96%;
+        --muted-foreground: 268 20% 40%;
+        --accent: 270 50% 96%;
+        --accent-foreground: 268 60% 11%;
+        --destructive: 0 84% 60%;
+        --destructive-foreground: 0 0% 100%;
+        --border: 320 60% 94%;
+        --input: 320 60% 94%;
+        --ring: 339 82% 52%;
+        --radius: 1rem;
+    }
+}
+
+@layer base {
+    body {
+        @apply bg-background text-foreground;
+    }
+}

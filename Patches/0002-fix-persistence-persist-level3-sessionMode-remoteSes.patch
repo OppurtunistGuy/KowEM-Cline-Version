@@ -1,0 +1,145 @@
+From 81af38dac196357afa9b74b0e9088fdbd22ae1da Mon Sep 17 00:00:00 2001
+From: "Claude (Fix Phase 1)" <audit-fix@knowem.local>
+Date: Tue, 23 Jun 2026 06:16:36 +0000
+Subject: [PATCH 2/3] fix(persistence): persist
+ level3/sessionMode/remoteSession, guard validateGameState against missing
+ objects
+
+Root cause: saveState() in gameStore.js only serialized version, phase,
+players, currentPlayer, level1, level2, and sessionStatus to
+localStorage. level3, sessionMode, and remoteSession were silently
+dropped on every save.
+
+On the next load, validateGameState() checked
+Array.isArray(state.level3?.answers); since level3 was never persisted
+this was undefined for any session saved during Level 3, and the next
+line (state.level3.answers = []) wrote onto an undefined value and
+threw. That throw was caught by loadState()'s try/catch, which cleared
+the entire session and returned null -- silently dropping the user back
+to landing with all progress (not just Level 3) gone.
+
+Fixes:
+- saveState() now also persists level3, sessionMode, and remoteSession.
+- validateGameState() now checks each of level1/level2/level3 for being
+  missing or non-object BEFORE checking .answers, repairing to that
+  level's full initial shape (level3's fallback includes deck, since
+  the reducer reads level3.deck.length directly).
+- sessionMode and remoteSession are likewise defaulted if missing.
+
+Validation performed against this commit's actual code:
+- Simulated start Level 3 -> answer one full card -> saveState/loadState
+  round-trip standing in for a browser refresh: phase, level3.cardIndex,
+  level3.deck, and the recorded answer all survive intact.
+- Loaded a synthetic legacy localStorage entry shaped like what the
+  pre-fix saveState() produced (no level3/sessionMode/remoteSession
+  keys): loads without crashing, defaults applied, rest of session
+  preserved.
+---
+ frontend/src/store/gameStore.js  |  3 ++
+ frontend/src/utils/validation.js | 67 +++++++++++++++++++++++++++-----
+ 2 files changed, 60 insertions(+), 10 deletions(-)
+
+diff --git a/frontend/src/store/gameStore.js b/frontend/src/store/gameStore.js
+index 1cef312..aea0816 100644
+--- a/frontend/src/store/gameStore.js
++++ b/frontend/src/store/gameStore.js
+@@ -55,7 +55,10 @@ function saveState(state) {
+       currentPlayer: state.currentPlayer,
+       level1: state.level1,
+       level2: state.level2,
++      level3: state.level3,
+       sessionStatus: state.sessionStatus,
++      sessionMode: state.sessionMode,
++      remoteSession: state.remoteSession,
+     };
+     localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable));
+   } catch (e) {
+diff --git a/frontend/src/utils/validation.js b/frontend/src/utils/validation.js
+index 3ecbb44..368771e 100644
+--- a/frontend/src/utils/validation.js
++++ b/frontend/src/utils/validation.js
+@@ -3,23 +3,70 @@ export function validateGameState(state) {
+     throw new Error('Invalid state: not an object');
+   }
+ 
+-  // Ensure level3.answers is always an array
+-  if (!Array.isArray(state.level3?.answers)) {
+-    console.warn('Fixing corrupted level3.answers');
+-    state.level3.answers = [];
++  // Ensure level1 object exists in full shape, then ensure level1.answers is an array
++  if (!state.level1 || typeof state.level1 !== 'object') {
++    console.warn('Fixing missing level1 object');
++    state.level1 = {
++      questionIndex: 0,
++      answers: [],
++      currentRoundA: null,
++      skipsUsed: { A: 0, B: 0 },
++      timerExpiredStreak: { A: 0, B: 0 },
++    };
+   }
+-
+-  // Ensure level1.answers is always an array
+-  if (!Array.isArray(state.level1?.answers)) {
++  if (!Array.isArray(state.level1.answers)) {
+     console.warn('Fixing corrupted level1.answers');
+     state.level1.answers = [];
+   }
+ 
+-  // Ensure level2.answers is always an array
+-  if (!Array.isArray(state.level2?.answers)) {
++  // Ensure level2 object exists in full shape, then ensure level2.answers is an array
++  if (!state.level2 || typeof state.level2 !== 'object') {
++    console.warn('Fixing missing level2 object');
++    state.level2 = {
++      selectedCategoryId: null,
++      cardIndex: 0,
++      answers: [],
++      currentRoundA: null,
++      usedCards: {},
++    };
++  }
++  if (!Array.isArray(state.level2.answers)) {
+     console.warn('Fixing corrupted level2.answers');
+     state.level2.answers = [];
+   }
+ 
++  // Ensure level3 object exists in full shape, then ensure level3.answers is an array.
++  // level3 was previously omitted by saveState() entirely, so old localStorage
++  // entries (and any future write that skips it) must not crash here, and the
++  // fallback must include `deck` since the reducer reads deck.length directly.
++  if (!state.level3 || typeof state.level3 !== 'object') {
++    console.warn('Fixing missing level3 object');
++    state.level3 = {
++      deck: [],
++      cardIndex: 0,
++      selectedCategory: null,
++      answers: [],
++      currentRoundA: null,
++    };
++  }
++  if (!Array.isArray(state.level3.answers)) {
++    console.warn('Fixing corrupted level3.answers');
++    state.level3.answers = [];
++  }
++  if (!Array.isArray(state.level3.deck)) {
++    console.warn('Fixing corrupted level3.deck');
++    state.level3.deck = [];
++  }
++
++  // sessionMode and remoteSession were also previously omitted by saveState().
++  // Default them so consumers (e.g. RemoteLobby reading remoteSession.isHost)
++  // never read off an undefined object after a restore.
++  if (typeof state.sessionMode !== 'string') {
++    state.sessionMode = 'local';
++  }
++  if (!state.remoteSession || typeof state.remoteSession !== 'object') {
++    state.remoteSession = { code: null, isHost: false, partnerId: null, partnerName: null };
++  }
++
+   return state;
+-}
+\ No newline at end of file
++}
+-- 
+2.43.0
+
