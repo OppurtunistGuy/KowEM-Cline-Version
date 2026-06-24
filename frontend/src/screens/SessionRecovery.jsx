@@ -7,12 +7,11 @@ const STORAGE_KEY = "knowem_session";
 
 export default function SessionRecovery() {
   const { state, dispatch, go } = useGame();
-  const [hasValidSession, setHasValidSession] = useState(false);
-
+const [hasValidSession, setHasValidSession] = useState(false);
+const [savedPhase, setSavedPhase] = useState(null);
   useEffect(() => {
     // Check if there's a valid session in localStorage
     try {
-      const [savedPhase, setSavedPhase] = useState(null);
       const stored = localStorage.getItem(STORAGE_KEY);
       console.log("🔍 SessionRecovery mounted");
       console.log(`   localStorage key "${STORAGE_KEY}":`, stored ? "EXISTS" : "MISSING");
@@ -41,7 +40,9 @@ export default function SessionRecovery() {
     console.log(`   Current state.phase: ${state.phase}`);
     console.log(`   Navigating to saved phase...`);
     // State is already loaded from localStorage, just navigate to the saved phase
-    if (savedPhase){ go(state.phase);}
+    if (savedPhase) {
+  go(savedPhase);
+}
   };
 
   const handleStartFresh = () => {
